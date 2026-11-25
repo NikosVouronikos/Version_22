@@ -1,4 +1,5 @@
-import cv2,sys,time,numpy as np,traceback
+import cv2,sys,os,io,time,numpy as np,traceback,contextlib,multiprocessing
+from concurrent.futures import ProcessPoolExecutor
 from skimage.metrics import structural_similarity as ssim
 from decodesip import decodeSip
 from encodeinteger import encodeInteger
@@ -36,15 +37,63 @@ def pixel_bit_change_stats(original_img, watermarked_img):
     print("Changed bits:", changed_bits)
     print("Changed bits %:", 100 * changed_bits / total_bits)
 
+# Description: Number of worker processes for the Blocks (default: one per Block, limited by the CPU cores).
+# Set the environment variable MVDW_WORKERS=1 to run the Blocks one after the other, as before.
+def getNumberOfWorkers(numberOfBlocks):
+	try:
+		workers = int(os.environ.get("MVDW_WORKERS", "0"))
+	except ValueError:
+		workers = 0
+	if(workers <= 0):
+		workers = os.cpu_count() or 1
+	return max(1, min(workers, numberOfBlocks))
+
+# Description: Run worker(task) for every task, in parallel when possible, and return the results in Block order.
+# Each worker's printed output is captured and printed here in Block order, so the log reads as before.
+def runBlocksInParallel(worker, tasks):
+	workers = getNumberOfWorkers(len(tasks))
+	if(workers == 1):
+		results = [worker(task) for task in tasks]
+	else:
+		with ProcessPoolExecutor(max_workers = workers, mp_context = multiprocessing.get_context("spawn")) as executor:
+			results = list(executor.map(worker, tasks))
+	outputs = []
+	for result in results:
+		print(result[-1], end = "")
+		outputs.append(result[:-1])
+	return outputs
+
+# Description: Embed one Block (runs in its own process)
+def embedBlockWorker(task):
+	index, blockImage, blockProperties, code, mode, extractionIsPrioritized, gridSize, RBWidth, Rxy, Bxy, imagePath, imageName, step = task
+	log = io.StringIO()
+	with contextlib.redirect_stdout(log):
+		em,ex = init()
+		print("Embed key : " + str(blockProperties.key) + " in Block " + str(index + 1))
+		optimalCValue, watermarkedBlock, optimalGridPosition, counterPositions = findOptimalCValueForBlock(blockProperties, em, code, blockImage, mode, extractionIsPrioritized, gridSize, RBWidth, Rxy, Bxy, imagePath, imageName, step)	# Begin C Optimization for Block
+	return optimalCValue, watermarkedBlock, optimalGridPosition, counterPositions, log.getvalue()
+
+# Description: Extract the SiPs of one Block (runs in its own process)
+def extractBlockWorker(task):
+	watermarkedBlock, sip, innerSip, gridSize, RBWidth, Rxy, Bxy, optimalGridPosition = task
+	log = io.StringIO()
+	with contextlib.redirect_stdout(log):
+		isExtracted,key1,key2,key3 = extractSiP(watermarkedBlock, sip, innerSip, gridSize, RBWidth, Rxy, Bxy, optimalGridPosition)
+	return isExtracted, key1, key2, key3, log.getvalue()
+
 # Author: Nikolaos Vouronikos
 # Description: Extract user's code-sequence from watermarked image
 # Output: Extraction Object
 def extract(embedResult, code):
 	extractionSuccess = 0
 	codeTaken = None
+	tasks = []
 	for i in range(len(embedResult.watermarkedBlocks)):
-		watermarkedBlock,sip,optimalGridPosition,innerSip,enable = embedResult.watermarkedBlocks[i],int(code),embedResult.optimalGridPositionForEachBlock[i],embedResult.innerSips[i],1
-		isExtracted,key1,key2,key3 = extractSiP(watermarkedBlock, sip, innerSip, embedResult.gridSize, embedResult.RBWidth, embedResult.Rxy, embedResult.Bxy, optimalGridPosition)
+		tasks.append((embedResult.watermarkedBlocks[i], int(code), embedResult.innerSips[i], embedResult.gridSize, embedResult.RBWidth, embedResult.Rxy, embedResult.Bxy, embedResult.optimalGridPositionForEachBlock[i]))
+	blockResults = runBlocksInParallel(extractBlockWorker, tasks)	# All Blocks are extracted in parallel
+	for i in range(len(embedResult.watermarkedBlocks)):
+		sip = int(code)
+		isExtracted,key1,key2,key3 = blockResults[i]
 		decodedKey = decodeKey(key1, key2, key3, sip)
 		if(decodedKey == "X"):
 			print("Extraction on attempt " + str(i + 1) + " failed. No key was extracted.")
@@ -72,10 +121,10 @@ def embed(code, mode, imagePath, imageName, extension):
 		imageArray = np.array(img)
 		blockWidth,blockHeight = getBlockDimensions(M, 3, N, 2) #4x4 = 16 blocks
 
+		blockTasks = []
 		for offsetY in range(0, (N - blockHeight + 1), blockHeight):
 			for offsetX in range(0, (M - blockWidth + 1), blockWidth):
 				innerKey = int(code)																		# innerKey is the integer w (the Watermark)
-				print("Embed key : " + str(innerKey) + " in Block " + str(index + 1))
 				innerSip = encodeInteger(innerKey)																# innerSip is the 1D permutation of innerKey
 				innerSips.append(innerSip)																		# innerSips contains all the SiPs we embedded
 				blockProperties = BlockProperties(innerSip, len(innerSip), innerKey, blockWidth, blockHeight)	# Initialize each time BlockProperties object
@@ -86,9 +135,12 @@ def embed(code, mode, imagePath, imageName, extension):
 					countMarkedCoefficients(gridSize, Rxy, RBWidth, len(innerSip))
 					step = int(gridSize[0] * len(innerSip))
 
-				optimalCValue, watermarkedBlock, optimalGridPosition, counterPositions = findOptimalCValueForBlock(blockProperties, em, code, blockImage, mode, extractionIsPrioritized, gridSize, RBWidth, Rxy, Bxy, imagePath, imageName, step)	# Begin C Optimization for Block
-				optimalGridPositionForEachBlock.append(optimalGridPosition), optimalCValues.append(optimalCValue), watermarkedBlocks.append(watermarkedBlock)
+				blockTasks.append((index, blockImage, blockProperties, code, mode, extractionIsPrioritized, gridSize, RBWidth, Rxy, Bxy, imagePath, imageName, step))
 				index = index + 1
+
+		print("Embedding " + str(len(blockTasks)) + " Blocks in parallel with " + str(getNumberOfWorkers(len(blockTasks))) + " processes")
+		for optimalCValue, watermarkedBlock, optimalGridPosition, counterPositions in runBlocksInParallel(embedBlockWorker, blockTasks):	# Begin C Optimization for all Blocks in parallel
+			optimalGridPositionForEachBlock.append(optimalGridPosition), optimalCValues.append(optimalCValue), watermarkedBlocks.append(watermarkedBlock)
 
 		watermarkedImageName = "watermarked_" + imageName
 		watermarkedImage = reconstructWatermarkedImage(imageArray,watermarkedBlocks,blockWidth,blockHeight,M,N)

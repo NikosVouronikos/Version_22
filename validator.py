@@ -1,4 +1,5 @@
-import sys, os, numpy as np,time
+import sys, os, io, numpy as np,time,contextlib,multiprocessing
+from concurrent.futures import ProcessPoolExecutor
 from math import sqrt
 from codeMapping import getBlockDimensions,getListFromCode,getSipsFromCode,isNumericString
 from PIL import Image
@@ -99,6 +100,40 @@ def getGridPositions(imagePath, division):
 		allPositions.append(position)
 	return allPositions
 
+# Description: Number of worker processes for the Blocks (default: one per Block, limited by the CPU cores).
+# Set the environment variable MVDW_WORKERS=1 to run the Blocks one after the other, as before.
+def getNumberOfWorkers(numberOfBlocks):
+	try:
+		workers = int(os.environ.get("MVDW_WORKERS", "0"))
+	except ValueError:
+		workers = 0
+	if(workers <= 0):
+		workers = os.cpu_count() or 1
+	return max(1, min(workers, numberOfBlocks))
+
+# Description: Run worker(task) for every task, in parallel when possible, and return the results in Block order.
+# Each worker's printed output is captured and printed here in Block order, so the log reads as before.
+def runBlocksInParallel(worker, tasks):
+	workers = getNumberOfWorkers(len(tasks))
+	if(workers == 1):
+		results = [worker(task) for task in tasks]
+	else:
+		with ProcessPoolExecutor(max_workers = workers, mp_context = multiprocessing.get_context("spawn")) as executor:
+			results = list(executor.map(worker, tasks))
+	outputs = []
+	for result in results:
+		print(result[-1], end = "")
+		outputs.append(result[:-1])
+	return outputs
+
+# Description: Extract the SiPs of one Block (runs in its own process)
+def extractBlockWorker(task):
+	watermarkedBlock, sip, innerSip, gridSize, RBWidth, Rxy, Bxy, optimalGridPosition = task
+	log = io.StringIO()
+	with contextlib.redirect_stdout(log):
+		isExtracted,key1,key2,key3,min_error = extractSiP(watermarkedBlock, sip, innerSip, gridSize, RBWidth, Rxy, Bxy, optimalGridPosition)
+	return isExtracted, key1, key2, key3, min_error, log.getvalue()
+
 # Author: Nikolaos Vouronikos
 # VSR : 100 if at least one copy is recovered exactly, else 0 (averaged over images gives the Verification Success Rate)
 # CRR : copies recovered exactly / copies embedded * 100
@@ -112,9 +147,11 @@ def extract(watermarkedBlocks, innerSip, gridSize, RBWidth, Rxy, Bxy, allGridPos
 	failedErrors = []
 	n_bits = max(innerSip).bit_length()						# e.g. SiP of 4327 has max element 27 -> 5 bits
 	totalBits = len(innerSip) * n_bits						# e.g. 27 * 5 = 135 bits for one copy
+	tasks = [(watermarkedBlocks[i], int(code), innerSip, gridSize, RBWidth, Rxy, Bxy, allGridPositions[i]) for i in range(len(watermarkedBlocks))]
+	blockResults = runBlocksInParallel(extractBlockWorker, tasks)	# All Blocks are extracted in parallel
 	for i in range(len(watermarkedBlocks)):
-		watermarkedBlock,sip,optimalGridPosition = watermarkedBlocks[i],int(code),allGridPositions[i]
-		isExtracted,key1,key2,key3,min_error = extractSiP(watermarkedBlock, sip, innerSip, gridSize, RBWidth, Rxy, Bxy, optimalGridPosition)
+		sip = int(code)
+		isExtracted,key1,key2,key3,min_error = blockResults[i]
 		decodedKey = decodeKey(key1, key2, key3, sip)
 		if(decodedKey == "X"):
 			print("Extraction on attempt " + str(i + 1) + " failed. No key was extracted.")
