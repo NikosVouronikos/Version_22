@@ -1,0 +1,42 @@
+Cell = 6x6 | red radius = 4 | width = 2
+Marked coefficients per cell = 22 of 36 at [(0, 1), (0, 2), (0, 3), (0, 4), (0, 5), (1, 0), (1, 1), (1, 2), (1, 4), (1, 5), (2, 0), (2, 1), (2, 5), (3, 0), (4, 0), (4, 1), (4, 5), (5, 0), (5, 1), (5, 2), (5, 4), (5, 5)]
+Marked coefficients per image = 20988
+Embedding 6 Blocks in parallel with 6 processes
+An error occurred: max() arg is an empty sequence
+
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "C:\Users\User\AppData\Local\Programs\Python\Python38\lib\concurrent\futures\process.py", line 239, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "C:\Users\User\AppData\Local\Programs\Python\Python38\lib\concurrent\futures\process.py", line 198, in _process_chunk
+    return [fn(*args) for args in chunk]
+  File "C:\Users\User\AppData\Local\Programs\Python\Python38\lib\concurrent\futures\process.py", line 198, in <listcomp>
+    return [fn(*args) for args in chunk]
+  File "N:\Desktop\WORKING PAPERS\MVDW-NIKOS-PAPER\Version_22\rsipw.py", line 73, in embedBlockWorker
+    optimalCValue, watermarkedBlock, optimalGridPosition, counterPositions = findOptimalCValueForBlock(blockProperties, em, code, blockImage, mode, extractionIsPrioritized, gridSize, RBWidth, Rxy, Bxy, imagePath, imageName, step)	# Begin C Optimization for Block
+  File "N:\Desktop\WORKING PAPERS\MVDW-NIKOS-PAPER\Version_22\rsipw.py", line 191, in findOptimalCValueForBlock
+    optimalCValue,watermarkedBlock,optimalGridPosition,counterPositions = optimizeCValueFull(blockParams, embedObject, code, g_cell, extractionIsPrioritized, gridSize, RBWidth, Rxy, Bxy, imagePath, step)
+  File "N:\Desktop\WORKING PAPERS\MVDW-NIKOS-PAPER\Version_22\optimizer.py", line 85, in optimizeCValueFull
+    optimalC, maxPSNR, maxSSIM, optimalGridPosition = findOptimalPropertiesForBlock(optimalPSNR, optimalSSIM, extractionResults, optimalGridPositions, optimalCValuesForGrid)
+  File "N:\Desktop\WORKING PAPERS\MVDW-NIKOS-PAPER\Version_22\optimizer.py", line 146, in findOptimalPropertiesForBlock
+    maxPSNRIndex = optimalPSNR.index(max(optimalPSNR))	# Index of maximum psnr found
+ValueError: max() arg is an empty sequence
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "N:\Desktop\WORKING PAPERS\MVDW-NIKOS-PAPER\Version_22\rsipw.py", line 142, in embed
+    for optimalCValue, watermarkedBlock, optimalGridPosition, counterPositions in runBlocksInParallel(embedBlockWorker, blockTasks):	# Begin C Optimization for all Blocks in parallel
+  File "N:\Desktop\WORKING PAPERS\MVDW-NIKOS-PAPER\Version_22\rsipw.py", line 59, in runBlocksInParallel
+    results = list(executor.map(worker, tasks))
+  File "C:\Users\User\AppData\Local\Programs\Python\Python38\lib\concurrent\futures\process.py", line 484, in _chain_from_iterable_of_lists
+    for element in iterable:
+  File "C:\Users\User\AppData\Local\Programs\Python\Python38\lib\concurrent\futures\_base.py", line 611, in result_iterator
+    yield fs.pop().result()
+  File "C:\Users\User\AppData\Local\Programs\Python\Python38\lib\concurrent\futures\_base.py", line 439, in result
+    return self.__get_result()
+  File "C:\Users\User\AppData\Local\Programs\Python\Python38\lib\concurrent\futures\_base.py", line 388, in __get_result
+    raise self._exception
+ValueError: max() arg is an empty sequence

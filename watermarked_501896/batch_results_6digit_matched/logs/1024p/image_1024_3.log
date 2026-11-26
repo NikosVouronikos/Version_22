@@ -1,0 +1,295 @@
+Cell = 6x6 | red radius = 4 | width = 2
+Marked coefficients per cell = 22 of 36 at [(0, 1), (0, 2), (0, 3), (0, 4), (0, 5), (1, 0), (1, 1), (1, 2), (1, 4), (1, 5), (2, 0), (2, 1), (2, 5), (3, 0), (4, 0), (4, 1), (4, 5), (5, 0), (5, 1), (5, 2), (5, 4), (5, 5)]
+Marked coefficients per image = 15444
+Embedding 6 Blocks in parallel with 6 processes
+Embed key : 501896 in Block 1
+Running with c = 40
+Rows offset = (0,234)
+Columns offset = (0,234)
+PSNR taken 38.34149
+SSIM taken 0.98086
+
+Key which was embeded : 501896
+Result of extraction = 1
+
+Optimal c value for grid = 40
+-----------------------------------
+
+Running with c = 40
+Rows offset = (117,351)
+Columns offset = (0,234)
+PSNR taken 38.38742
+SSIM taken 0.97982
+
+Key which was embeded : 501896
+Result of extraction = 1
+
+Optimal c value for grid = 40
+-----------------------------------
+
+Running with c = 40
+Rows offset = (234,468)
+Columns offset = (0,234)
+PSNR taken 38.86847
+SSIM taken 0.98152
+
+Key which was embeded : 501896
+Result of extraction = 1
+
+Optimal c value for grid = 40
+-----------------------------------
+
+Running with c = 40
+PSNR = 38.86846528228037
+SSIM = 0.9815195470230736
+[234, 0]
+Finished grid movement
+
+Rows offset = (234,468)
+Columns offset = (0,234)
+Embed key : 501896 in Block 2
+Running with c = 40
+Rows offset = (0,234)
+Columns offset = (0,234)
+PSNR taken 39.49547
+SSIM taken 0.98098
+
+Key which was embeded : 501896
+Result of extraction = 1
+
+Optimal c value for grid = 40
+-----------------------------------
+
+Running with c = 40
+Rows offset = (117,351)
+Columns offset = (0,234)
+PSNR taken 39.63132
+SSIM taken 0.98047
+
+Key which was embeded : 501896
+Result of extraction = 1
+
+Optimal c value for grid = 40
+-----------------------------------
+
+Running with c = 40
+Rows offset = (234,468)
+Columns offset = (0,234)
+PSNR taken 39.72432
+SSIM taken 0.98093
+
+Key which was embeded : 501896
+Result of extraction = 1
+
+Optimal c value for grid = 40
+-----------------------------------
+
+Running with c = 40
+PSNR = 39.72432405372567
+SSIM = 0.9809327074592918
+[234, 0]
+Finished grid movement
+
+Rows offset = (234,468)
+Columns offset = (0,234)
+Embed key : 501896 in Block 3
+Running with c = 40
+Rows offset = (0,234)
+Columns offset = (0,234)
+PSNR taken 38.30146
+SSIM taken 0.97958
+
+Key which was embeded : 501896
+Result of extraction = 1
+
+Optimal c value for grid = 40
+-----------------------------------
+
+Running with c = 40
+Rows offset = (117,351)
+Columns offset = (0,234)
+PSNR taken 39.30154
+SSIM taken 0.98018
+
+Key which was embeded : 501896
+Result of extraction = 1
+
+Optimal c value for grid = 40
+-----------------------------------
+
+Running with c = 40
+Rows offset = (234,468)
+Columns offset = (0,234)
+PSNR taken 39.66218
+SSIM taken 0.98075
+
+Key which was embeded : 501896
+Result of extraction = 1
+
+Optimal c value for grid = 40
+-----------------------------------
+
+Running with c = 40
+PSNR = 39.662179023405734
+SSIM = 0.9807493051292612
+[234, 0]
+Finished grid movement
+
+Rows offset = (234,468)
+Columns offset = (0,234)
+Embed key : 501896 in Block 4
+Running with c = 40
+Rows offset = (0,234)
+Columns offset = (0,234)
+PSNR taken 39.16815
+SSIM taken 0.98315
+
+Key which was embeded : 501896
+Result of extraction = 1
+
+Optimal c value for grid = 40
+-----------------------------------
+
+Running with c = 40
+Rows offset = (117,351)
+Columns offset = (0,234)
+PSNR taken 38.67955
+SSIM taken 0.98072
+
+Key which was embeded : 501896
+Result of extraction = 1
+
+Optimal c value for grid = 40
+-----------------------------------
+
+Running with c = 40
+Rows offset = (234,468)
+Columns offset = (0,234)
+PSNR taken 38.35845
+SSIM taken 0.97984
+
+Key which was embeded : 501896
+Result of extraction = 1
+
+Optimal c value for grid = 40
+-----------------------------------
+
+Running with c = 40
+PSNR = 39.168151633082076
+SSIM = 0.983149078440086
+[0, 0]
+Finished grid movement
+
+Rows offset = (0,234)
+Columns offset = (0,234)
+Embed key : 501896 in Block 5
+Running with c = 40
+Rows offset = (0,234)
+Columns offset = (0,234)
+PSNR taken 39.54248
+SSIM taken 0.98117
+
+Key which was embeded : 501896
+Result of extraction = 1
+
+Optimal c value for grid = 40
+-----------------------------------
+
+Running with c = 40
+Rows offset = (117,351)
+Columns offset = (0,234)
+PSNR taken 39.62359
+SSIM taken 0.98135
+
+Key which was embeded : 501896
+Result of extraction = 1
+
+Optimal c value for grid = 40
+-----------------------------------
+
+Running with c = 40
+Rows offset = (234,468)
+Columns offset = (0,234)
+PSNR taken 39.65736
+SSIM taken 0.98207
+
+Key which was embeded : 501896
+Result of extraction = 1
+
+Optimal c value for grid = 40
+-----------------------------------
+
+Running with c = 40
+PSNR = 39.657363747177804
+SSIM = 0.9820689391675247
+[234, 0]
+Finished grid movement
+
+Rows offset = (234,468)
+Columns offset = (0,234)
+Embed key : 501896 in Block 6
+Running with c = 40
+Rows offset = (0,234)
+Columns offset = (0,234)
+PSNR taken 39.69118
+SSIM taken 0.98078
+
+Key which was embeded : 501896
+Result of extraction = 1
+
+Optimal c value for grid = 40
+-----------------------------------
+
+Running with c = 40
+Rows offset = (117,351)
+Columns offset = (0,234)
+PSNR taken 39.61460
+SSIM taken 0.98031
+
+Key which was embeded : 501896
+Result of extraction = 1
+
+Optimal c value for grid = 40
+-----------------------------------
+
+Running with c = 40
+Rows offset = (234,468)
+Columns offset = (0,234)
+PSNR taken 38.94203
+SSIM taken 0.97990
+
+Key which was embeded : 501896
+Result of extraction = 1
+
+Optimal c value for grid = 40
+-----------------------------------
+
+Running with c = 40
+PSNR = 39.69117740282796
+SSIM = 0.980780580774078
+[0, 0]
+Finished grid movement
+
+Rows offset = (0,234)
+Columns offset = (0,234)
+PSNR taken 39.45367
+SSIM taken 0.98162
+
+Total positions checked for each block : 3
+Key which was embeded : 501896
+Key which was embeded : 501896
+Key which was embeded : 501896
+Key which was embeded : 501896
+Key which was embeded : 501896
+Key which was embeded : 501896
+Extraction on attempt 1 was successful. Extracted key is : 501896
+Extraction on attempt 2 was successful. Extracted key is : 501896
+Extraction on attempt 3 was successful. Extracted key is : 501896
+Extraction on attempt 4 was successful. Extracted key is : 501896
+Extraction on attempt 5 was successful. Extracted key is : 501896
+Extraction on attempt 6 was successful. Extracted key is : 501896
+Extraction percentage = 100%
+
+Elapsed time = 0.233 mins
+Elapsed time = 13.999 seconds
+
