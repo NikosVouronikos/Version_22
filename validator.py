@@ -11,6 +11,7 @@ from recossip import recsip
 from utilities import calculateElapseTime, calculateElapseTime, decodeKey
 from initializer import ExtractionResult
 from metrics import *
+from resync import isResyncEnabled, getMaxShift, resyncCandidates, getBlockImagesFromArray
 
 # Author: Nikolaos Vouronikos
 def getWatermarkedBlocksInList(code, imagePath):
@@ -213,6 +214,21 @@ def extractSiP(watermarkedBlock, originalKey, innerSip, gridSize, RBWidth, Rxy, 
 		else:
 			return 0,decodeSip(sip1),decodeSip(sip2),decodeSip(sip3),min_error
 
+# Description: Resynchronisation search (see resync.py), used only when the normal extraction recovers no copy.
+# Every candidate found by the fast check is confirmed with the normal extraction; if none is confirmed,
+# the result of the normal extraction is kept.
+def runResync(imagePath, code, innerSiP, gridSize, RBWidth, Rxy, Bxy, allGridPositions, extractionResult):
+    imageArray = np.array(openImage(imagePath))
+    print("Resync: normal extraction failed, searching flip and shifts up to " + str(getMaxShift()) + " pixels")
+    for flip, dx, dy, recovered, candidate in resyncCandidates(imageArray, innerSiP, int(code), gridSize, RBWidth, Rxy, allGridPositions):
+        candidateResult = extract(getBlockImagesFromArray(candidate), innerSiP, gridSize, RBWidth, Rxy, Bxy, allGridPositions)
+        if(candidateResult.extractionRate > 0):
+            print("Resync: recovered with flip = " + str(flip) + ", shift = (" + str(dx) + ", " + str(dy) + "), copies found by the search = " + str(recovered))
+            return candidateResult
+        print("Resync: candidate flip = " + str(flip) + ", shift = (" + str(dx) + ", " + str(dy) + ") not confirmed")
+    print("Resync: no candidate recovered a copy")
+    return extractionResult
+
 def runValidation(imagePath, code):
     startingPoint = time.time()
     watermarkedBlocks = getWatermarkedBlocksInList(code, imagePath)
@@ -220,6 +236,8 @@ def runValidation(imagePath, code):
     gridSize,RBWidth,Rxy,Bxy = getBasicValues(imagePath)
     allGridPositions = getGridPositions(imagePath, 6)
     extractionResult = extract(watermarkedBlocks, innerSiP, gridSize, RBWidth, Rxy, Bxy, allGridPositions)
+    if(extractionResult.extractionRate == 0 and isResyncEnabled()):
+        extractionResult = runResync(imagePath, code, innerSiP, gridSize, RBWidth, Rxy, Bxy, allGridPositions, extractionResult)
     end = time.time()
     secSTR,minSTR = calculateElapseTime(startingPoint, end)
     print("Elapsed time = " + str(minSTR) + " mins")
