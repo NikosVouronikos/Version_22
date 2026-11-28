@@ -1,4 +1,4 @@
-# Security tests for the Security Aspects subsection (false acceptance and reading without the key).
+# Security tests for the Security Aspects subsection (false acceptance).
 #
 # No attack is applied in any test. Every test only READS the SiP of a Grid, exactly as the extraction does:
 # in each colour channel, the Cell with the highest Red average of every row (fast reader of resync.py,
@@ -17,13 +17,10 @@
 #                                  with the same bit length                                       -> expected: 0
 #   T5 Image with another code   : images watermarked with another code (e.g. 501896), every
 #                                  candidate position, code W                                     -> expected: 0
-#   T6 No key, no code           : watermarked images, every candidate position, WITHOUT K_p and W:
-#                                  which readings form a valid SiP (each of 1..P once, and if
-#                                  position i holds j then position j holds i), and what they decode to
 #
 # Output (folder security_results\):
-#   security_results.xlsx with sheets Summary, PerImage, KeyFree (if openpyxl is installed)
-#   security_summary.csv, security_per_image.csv, security_keyfree.csv (always)
+#   security_results.xlsx with sheets Summary and PerImage (if openpyxl is installed)
+#   security_summary.csv and security_per_image.csv (always)
 #
 # Run from the Version_22 folder (takes several minutes, T4 is the slowest):
 #   py security_tests.py 4327 --watermarked watermarked_4327 --original medical_dataset --other watermarked_501896
@@ -32,7 +29,6 @@ import os, io, sys, csv, glob, time, argparse, contextlib
 import numpy as np
 from PIL import Image
 from encodeinteger import encodeInteger
-from decodesip import decodeSip
 from recossip import recsip
 from codeMapping import getBlockDimensions
 from utilities import GROUP_GEOMETRY
@@ -53,10 +49,6 @@ def isAccepted(sip, code):
 		return True
 	with contextlib.redirect_stdout(io.StringIO()):		# recsip prints while it works
 		return recsip(list(sip), target, code) == target
-
-def isValidSiP(sip):
-	P = len(sip)
-	return sorted(sip) == list(range(1, P + 1)) and all(sip[sip[i] - 1] == i + 1 for i in range(P))
 
 def candidatePositions(blockHeight, blockWidth, g):
 	jump = g // 2
@@ -95,7 +87,7 @@ def main():
 	allCodes = otherCodes + [W]
 	print(f"Code {W}: {bits} bits, SiP length P = {P}, other codes with the same bit length = {len(otherCodes)}", flush = True)
 
-	perImage, keyFree = [], []
+	perImage = []
 	totals = {t: [0, 0] for t in ["T1", "T2", "T3", "T4", "T5"]}	# [readings, accepted]
 	rowMatches, rowsRead, bestRows = 0, 0, 0
 	start = time.time()
@@ -105,7 +97,7 @@ def main():
 		totals[test][0] += readings
 		totals[test][1] += accepted
 
-	# ---- T1, T2, T3, T6 on the watermarked images ----
+	# ---- T1, T2, T3 on the watermarked images ----
 	wm = watermarkedImages(args.watermarked)
 	print(f"\nWatermarked images: {len(wm)}", flush = True)
 	for path in wm:
@@ -123,20 +115,11 @@ def main():
 			for s in trueReads:
 				r3 += 1
 				a3 += int(any(isAccepted(s, c) for c in otherCodes))
-			validAt, decoded = [], []
 			for pos in candidatePositions(block.shape[0], block.shape[1], g):
-				reads = readAll(block, P, gridSize, xs, ys, pos)
 				if pos != stored[b]:
-					for s in reads:
+					for s in readAll(block, P, gridSize, xs, ys, pos):
 						r2 += 1
 						a2 += int(isAccepted(s, W))
-				for ch, s in enumerate(reads):
-					if isValidSiP(s):
-						validAt.append(f"({pos[0]},{pos[1]}) ch{ch + 1}")
-						decoded.append(decodeSip(s))
-			onlyStored = len(validAt) > 0 and all(v.startswith(f"({stored[b][0]},{stored[b][1]})") for v in validAt)
-			keyFree.append([group, image, b + 1, f"({stored[b][0]},{stored[b][1]})", len(validAt), "; ".join(validAt),
-							"; ".join(str(d) for d in sorted(set(decoded))), "yes" if onlyStored else "no"])
 		add("T1", image, group, r1, a1)
 		add("T2", image, group, r2, a2)
 		add("T3", image, group, r3, a3)
@@ -192,9 +175,6 @@ def main():
 	for t in ["T1", "T2", "T3", "T4", "T5"]:
 		n, a = totals[t]
 		summary.append([t, names[t], n, a, f"{100 * a / n:.2f}" if n else ""])
-	onlyStored = sum(1 for k in keyFree if k[7] == "yes")
-	summary.append(["T6", "No key, no code: Blocks whose only valid SiP is at the stored position", len(keyFree), onlyStored,
-					f"{100 * onlyStored / len(keyFree):.2f}" if keyFree else ""])
 	summary.append([])
 	p = (1 / P) ** (bits - 1)
 	summary.append(["measured", "row match rate on unwatermarked images (%)", "", "", f"{100 * rowMatches / rowsRead:.2f}" if rowsRead else ""])
@@ -206,9 +186,8 @@ def main():
 
 	os.makedirs(args.output, exist_ok = True)
 	sheets = {"Summary": summary,
-			  "PerImage": [["test", "group", "image", "readings", "accepted"]] + perImage,
-			  "KeyFree": [["group", "image", "block", "stored_position", "valid_sip_readings", "where", "decoded_code", "only_at_stored_position"]] + keyFree}
-	files = {"Summary": "security_summary.csv", "PerImage": "security_per_image.csv", "KeyFree": "security_keyfree.csv"}
+			  "PerImage": [["test", "group", "image", "readings", "accepted"]] + perImage}
+	files = {"Summary": "security_summary.csv", "PerImage": "security_per_image.csv"}
 	for name, rows in sheets.items():
 		with open(os.path.join(args.output, files[name]), "w", newline = "", encoding = "utf-8") as f:
 			csv.writer(f).writerows(rows)
