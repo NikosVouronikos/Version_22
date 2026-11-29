@@ -85,6 +85,8 @@ def extract_attack_info(path):
         ("translation", r"TRANS_x([0-9]+)_y([0-9]+)_"),
         ("horizontal_flip", r"HFLIP_"),
         ("mean_filter", r"MEAN_k([0-9]+)_"),
+        ("wiener", r"WF_k([0-9]+)_"),
+        ("bilateral", r"BF_d([0-9]+)_"),
         ("crop", r"Croped_([A-Za-z]+)_([0-9]+)_"),
     ]
 

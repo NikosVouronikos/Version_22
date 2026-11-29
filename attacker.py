@@ -403,6 +403,52 @@ def translation_attack(image_path,image_name,output_dir,shift_x=5,shift_y=5):
     return out_path
 
 # ============================================================
+# Denoising: Wiener and Bilateral
+# ============================================================
+
+def wiener_channel(channel, kernel_size):
+    # Adaptive Wiener filter, same result as scipy.signal.wiener(channel, (k, k))
+    channel = channel.astype(np.float64)
+    mean = cv2.boxFilter(channel, -1, (kernel_size, kernel_size), borderType=cv2.BORDER_CONSTANT, normalize=True)
+    meanSq = cv2.boxFilter(channel * channel, -1, (kernel_size, kernel_size), borderType=cv2.BORDER_CONSTANT, normalize=True)
+    variance = meanSq - mean * mean
+    noise = variance.mean()                                    # noise power = mean of the local variances
+    return np.where(variance < noise, mean, (channel - mean) * (1 - noise / np.maximum(variance, 1e-12)) + mean)
+
+def wiener_attack(image_path,image_name,output_dir,kernel_size):
+    attacked_name = (f"WF_k{kernel_size}_{image_name}")
+    wImage = load_image_ffmpeg(image_path)
+    wImage = wImage.copy()
+    channels = [wiener_channel(wImage[:, :, c], kernel_size) for c in range(wImage.shape[2])]
+    im_wiener = np.clip(np.rint(np.dstack(channels)), 0, 255).astype(np.uint8)
+    out_path = os.path.join(output_dir,attacked_name)
+    save_image_ffmpeg(im_wiener, out_path)
+    return out_path
+
+def bilateral_attack(image_path,image_name,output_dir,diameter,sigma=75):
+    attacked_name = (f"BF_d{diameter}_{image_name}")
+    wImage = load_image_ffmpeg(image_path)
+    wImage = wImage.copy()
+    im_bilateral = cv2.bilateralFilter(wImage, diameter, sigma, sigma)    # sigmaColor = sigmaSpace = sigma
+    out_path = os.path.join(output_dir,attacked_name)
+    save_image_ffmpeg(im_bilateral, out_path)
+    return out_path
+
+def denoise_attacks(image_path,image_name,filters_dir):
+    for kernel_size in [3, 5]:                     # Wiener 3x3 and 5x5
+        wiener_attack(image_path,image_name,filters_dir,kernel_size)
+    for diameter in [5, 9]:                        # Bilateral 5x5 and 9x9, sigma 75
+        bilateral_attack(image_path,image_name,filters_dir,diameter)
+
+# Only the denoising attacks (used with --only-denoise)
+def attack_one_image_denoise(group,image_path,image_name,attacked_root):
+    image_stem = os.path.splitext(image_name)[0]
+    filters_dir = os.path.join(attacked_root,group,image_stem,"Filters")
+    ensure_dir(filters_dir)
+    copy_metadata_files(image_path,filters_dir)
+    denoise_attacks(image_path,image_name,filters_dir)
+
+# ============================================================
 # Main Pipeline
 # ============================================================
 
@@ -465,6 +511,9 @@ def attack_one_image(group,image_path,image_name,attacked_root):
     #Sharpening Filter
     sharpen_attack(image_path,image_name,filters_dir)
 
+    #Wiener and Bilateral denoising
+    denoise_attacks(image_path,image_name,filters_dir)
+
     # --------------------------------------------------------
     # Resize
     # --------------------------------------------------------
@@ -490,11 +539,18 @@ def attack_one_image(group,image_path,image_name,attacked_root):
 
     horizontal_flip_attack(image_path,image_name,geometric_dir)
 
+# Usage:
+#   py attacker.py                                   all attacks, watermarked -> attacked
+#   py attacker.py --watermarked watermarked_4327 --attacked attacked_denoise --only-denoise
 def main():
 
     project_root = os.getcwd()
-    watermarked_root = os.path.join(project_root,"watermarked")
-    attacked_root = os.path.join(project_root,"attacked")
+    args = sys.argv[1:]
+    def option(name, default):
+        return args[args.index(name) + 1] if name in args else default
+    watermarked_root = os.path.join(project_root,option("--watermarked","watermarked"))
+    attacked_root = os.path.join(project_root,option("--attacked","attacked"))
+    onlyDenoise = "--only-denoise" in args
     ensure_dir(attacked_root)
     images = get_watermarked_images(watermarked_root)
 
@@ -502,7 +558,10 @@ def main():
     for idx, (group,image_path,image_name) in enumerate(images, start=1):
         print(f"[{idx}/{len(images)}] "f"Attacking {image_path}")
         try:
-            attack_one_image(group,image_path,image_name,attacked_root)
+            if(onlyDenoise):
+                attack_one_image_denoise(group,image_path,image_name,attacked_root)
+            else:
+                attack_one_image(group,image_path,image_name,attacked_root)
         except Exception as e:
             print(f"FAILED: {e}")
 
