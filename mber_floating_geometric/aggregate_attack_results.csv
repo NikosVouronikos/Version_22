@@ -1,0 +1,16 @@
+group,category,attack_type,attack_level,count,avg_extraction_rate_percent,avg_ber,avg_crr_percent,avg_fcber,avg_mber
+1024p,Geometric,horizontal_flip,,5,100.0,0.0,100.0,0.0,0.0
+1024p,Geometric,translation,x2_y2,5,100.0,0.0,100.0,0.0,0.0
+1024p,Geometric,translation,x4_y4,5,100.0,0.04,83.33,0.0516,0.0496
+1080p,Geometric,horizontal_flip,,5,100.0,0.0,100.0,0.0,0.0
+1080p,Geometric,translation,x2_y2,5,100.0,0.0059,50.0,0.0625,0.0531
+1080p,Geometric,translation,x4_y4,5,100.0,0.0,100.0,0.0,0.0
+1440p,Geometric,horizontal_flip,,5,100.0,0.0,100.0,0.0,0.0
+1440p,Geometric,translation,x2_y2,5,100.0,0.0,100.0,0.0,0.0
+1440p,Geometric,translation,x4_y4,5,100.0,0.0459,83.33,0.0516,0.0528
+720p,Geometric,horizontal_flip,,5,100.0,0.0,100.0,0.0,0.0
+720p,Geometric,translation,x2_y2,5,100.0,0.0,83.33,0.0249,0.0207
+720p,Geometric,translation,x4_y4,5,100.0,0.0,100.0,0.0,0.0
+R,Geometric,horizontal_flip,,5,100.0,0.0,100.0,0.0,0.0
+R,Geometric,translation,x2_y2,5,100.0,0.0119,83.33,0.0231,0.0212
+R,Geometric,translation,x4_y4,5,100.0,0.0,100.0,0.0,0.0

@@ -140,12 +140,14 @@ def extractBlockWorker(task):
 # CRR : copies recovered exactly / copies embedded * 100
 # BER : bit errors of the best copy / bits of one SiP
 # FCBER : mean BER of the failed copies (None if there are none)
+# MBER : mean BER over all copies (best colour channel of each copy)
 def extract(watermarkedBlocks, innerSip, gridSize, RBWidth, Rxy, Bxy, allGridPositions):
 	extractionSuccess = 0
 	codeTaken = None
 	bestError = None
 	survived = 0
 	failedErrors = []
+	allErrors = []
 	n_bits = max(innerSip).bit_length()						# e.g. SiP of 4327 has max element 27 -> 5 bits
 	totalBits = len(innerSip) * n_bits						# e.g. 27 * 5 = 135 bits for one copy
 	tasks = [(watermarkedBlocks[i], int(code), innerSip, gridSize, RBWidth, Rxy, Bxy, allGridPositions[i]) for i in range(len(watermarkedBlocks))]
@@ -153,6 +155,7 @@ def extract(watermarkedBlocks, innerSip, gridSize, RBWidth, Rxy, Bxy, allGridPos
 	for i in range(len(watermarkedBlocks)):
 		sip = int(code)
 		isExtracted,key1,key2,key3,min_error = blockResults[i]
+		allErrors.append(min_error / totalBits)
 		decodedKey = decodeKey(key1, key2, key3, sip)
 		if(decodedKey == "X"):
 			print("Extraction on attempt " + str(i + 1) + " failed. No key was extracted.")
@@ -171,6 +174,8 @@ def extract(watermarkedBlocks, innerSip, gridSize, RBWidth, Rxy, Bxy, allGridPos
 	print("Copies recovered = " + str(survived) + "/" + str(len(watermarkedBlocks)) + " | failed = " + str(len(failedErrors)))
 	print("CRR = " + "{:.2f}".format(crr))
 	print("FCBER = " + str(fcber))
+	mber = (sum(allErrors) / len(allErrors)) if len(allErrors) > 0 else 0.0
+	print("MBER = " + str(mber))
 	extractionRate = extractionSuccess*100 if len(watermarkedBlocks) > 0 else 0
 	extractionResult = ExtractionResult(codeTaken, extractionRate, ber)
 	return extractionResult

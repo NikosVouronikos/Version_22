@@ -119,6 +119,7 @@ def parse_validator_output(output):
     extracted_code = None
     crr = None
     fcber = None
+    mber = None
 
     def last_number(text):
         nums = re.findall(r"[0-9]+(?:[.,][0-9]+)?(?:e-?[0-9]+)?", text)
@@ -129,6 +130,8 @@ def parse_validator_output(output):
 
         if clean.startswith("BER ="):
             ber = last_number(clean)
+        elif clean.startswith("MBER ="):
+            mber = last_number(clean)
         elif clean.startswith("FCBER ="):
             fcber = last_number(clean)
         elif clean.startswith("CRR ="):
@@ -140,7 +143,7 @@ def parse_validator_output(output):
     if matches:
         extracted_code = matches[-1]
 
-    return extraction_rate, ber, extracted_code, crr, fcber
+    return extraction_rate, ber, extracted_code, crr, fcber, mber
 
 
 def run_validator(validator_path, image_path, code, reco=None):
@@ -162,7 +165,7 @@ def run_validator(validator_path, image_path, code, reco=None):
     )
 
     output = completed.stdout + "\n" + completed.stderr
-    extraction_rate, ber, extracted_code, crr, fcber = parse_validator_output(output)
+    extraction_rate, ber, extracted_code, crr, fcber, mber = parse_validator_output(output)
 
     return {
         "return_code": completed.returncode,
@@ -171,6 +174,7 @@ def run_validator(validator_path, image_path, code, reco=None):
         "extracted_code": extracted_code,
         "crr_percent": crr,
         "fcber": fcber,
+        "mber": mber,
         "output": output
     }
 
@@ -197,6 +201,7 @@ def write_csv(csv_path, rows):
         "ber",
         "crr_percent",
         "fcber",
+        "mber",
         "extracted_code"
     ]
 
@@ -228,16 +233,19 @@ def aggregate_results(rows):
                 "avg_ber": None,
                 "avg_crr_percent": None,
                 "avg_fcber": None,
+                "avg_mber": None,
                 "_rates": [],
                 "_bers": [],
                 "_crrs": [],
-                "_fcbers": []
+                "_fcbers": [],
+                "_mbers": []
             }
         by_group_attack[key]["count"] += 1
         by_group_attack[key]["_rates"].append(row["extraction_rate_percent"])
         by_group_attack[key]["_bers"].append(row["ber"])
         by_group_attack[key]["_crrs"].append(row["crr_percent"])
         by_group_attack[key]["_fcbers"].append(row["fcber"])
+        by_group_attack[key]["_mbers"].append(row["mber"])
 
     aggregate = []
     for item in by_group_attack.values():
@@ -245,10 +253,12 @@ def aggregate_results(rows):
         item["avg_ber"] = safe_average(item["_bers"])
         item["avg_crr_percent"] = safe_average(item["_crrs"])
         item["avg_fcber"] = safe_average(item["_fcbers"])
+        item["avg_mber"] = safe_average(item["_mbers"])
         del item["_rates"]
         del item["_bers"]
         del item["_crrs"]
         del item["_fcbers"]
+        del item["_mbers"]
         aggregate.append(item)
 
     aggregate.sort(key=lambda x: (x["group"], x["category"], x["attack_type"], str(x["attack_level"])))
@@ -276,7 +286,7 @@ def write_summary(txt_path, rows, aggregate):
         for item in aggregate:
             f.write(
                 f"{item['group']} | {item['category']} | {item['attack_type']} {item['attack_level']} | "
-                f"count={item['count']} | VSR={item['avg_extraction_rate_percent']} | avg_CRR={item['avg_crr_percent']} | avg_BER={item['avg_ber']} | avg_FCBER={item['avg_fcber']}\n"
+                f"count={item['count']} | VSR={item['avg_extraction_rate_percent']} | avg_CRR={item['avg_crr_percent']} | avg_BER={item['avg_ber']} | avg_FCBER={item['avg_fcber']} | avg_MBER={item['avg_mber']}\n"
             )
 
 
@@ -286,6 +296,7 @@ def parse_args(argv):
     attacked = "attacked"
     output = "attacked_extraction_results"
     reco = None
+    only = None
 
     if len(argv) > 1:
         code = argv[1]
@@ -301,6 +312,9 @@ def parse_args(argv):
         elif argv[i] == "--output":
             output = argv[i + 1]
             i += 2
+        elif argv[i] == "--only":
+            only = [s.strip() for s in argv[i + 1].split(",") if s.strip()]
+            i += 2
         elif argv[i] == "--reco":
             reco = argv[i + 1]
             i += 2
@@ -311,7 +325,7 @@ def parse_args(argv):
         print("Usage: python extract_attacked_mvdw.py <code> [--validator validator.py] [--attacked attacked] [--output attacked_extraction_results] [--reco 0|1]")
         sys.exit(1)
 
-    return code, validator, attacked, output, reco
+    return code, validator, attacked, output, reco, only
 
 def write_aggregate_csv(csv_path, aggregate):
 
@@ -324,7 +338,8 @@ def write_aggregate_csv(csv_path, aggregate):
         "avg_extraction_rate_percent",
         "avg_ber",
         "avg_crr_percent",
-        "avg_fcber"
+        "avg_fcber",
+        "avg_mber"
     ]
 
     with open(csv_path, "w", newline="", encoding="utf-8") as f:
@@ -357,14 +372,22 @@ def write_aggregate_csv(csv_path, aggregate):
                 else None
             )
 
+            row["avg_mber"] = (
+                round(row["avg_mber"], 4)
+                if row["avg_mber"] is not None
+                else None
+            )
+
             writer.writerow(row)
 
 
 def main():
-    code, validator_path, attacked_root, output_root, reco = parse_args(sys.argv)
+    code, validator_path, attacked_root, output_root, reco, only = parse_args(sys.argv)
     ensure_dir(output_root)
 
     images = find_attacked_images(attacked_root)
+    if only:
+        images = [img for img in images if any(img[2].startswith(prefix) for prefix in only)]
     print(f"Found {len(images)} attacked images")
 
     csv_path, json_path, txt_path = result_file_paths(output_root)
@@ -409,6 +432,10 @@ def main():
                 round(result["fcber"], 4)
                 if result["fcber"] is not None
                 else None,
+            "mber":
+                round(result["mber"], 4)
+                if result["mber"] is not None
+                else None,
             "extracted_code": result["extracted_code"]
         }
         rows.append(row)
@@ -436,12 +463,19 @@ def main():
             else "None"
         )
 
+        mber_str = (
+            f"{row['mber']:.4f}"
+            if row['mber'] is not None
+            else "None"
+        )
+
         print(
             f"  return={row['return_code']} | "
             f"VSR={er_str}% | "
             f"CRR={crr_str}% | "
             f"BER={ber_str} | "
-            f"FCBER={fcber_str}"
+            f"FCBER={fcber_str} | "
+            f"MBER={mber_str}"
         )
 
     aggregate = aggregate_results(rows)
@@ -455,12 +489,12 @@ def main():
         return f"{value:.{digits}f}" if value is not None else "None"
 
     print("\nResults per group and attack:")
-    print(f"{'Group':<8} {'Attack':<24} {'Level':<16} {'N':>3} {'VSR%':>7} {'CRR%':>7} {'BER':>7} {'FCBER':>7}")
+    print(f"{'Group':<8} {'Attack':<24} {'Level':<16} {'N':>3} {'VSR%':>7} {'CRR%':>7} {'BER':>7} {'FCBER':>7} {'MBER':>7}")
     for item in aggregate:
         print(
             f"{item['group']:<8} {item['attack_type']:<24} {str(item['attack_level']):<16} {item['count']:>3} "
             f"{fmt(item['avg_extraction_rate_percent'], 2):>7} {fmt(item['avg_crr_percent'], 2):>7} "
-            f"{fmt(item['avg_ber'], 4):>7} {fmt(item['avg_fcber'], 4):>7}"
+            f"{fmt(item['avg_ber'], 4):>7} {fmt(item['avg_fcber'], 4):>7} {fmt(item['avg_mber'], 4):>7}"
         )
 
     print("\nSaved:")
