@@ -1,0 +1,4 @@
+run,VSR wiener 3,VSR wiener 5,VSR bilateral 5,VSR bilateral 9,CRR wiener 3,CRR wiener 5,CRR bilateral 5,CRR bilateral 9
+run_01,100.0,100.0,100.0,100.0,100.00,99.33,99.33,97.33
+mean,100.00,100.00,100.00,100.00,100.00,99.33,99.33,97.33
+std,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00
