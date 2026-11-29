@@ -15,11 +15,14 @@
 #   3) One figure with one image per resolution group (one row per group)
 #      py difference_map.py groups medical_dataset watermarked_4327
 #      py difference_map.py groups medical_dataset watermarked_4327 --pick 720p=4,1024p=3,1080p=1,1440p=2,R=1
+#      --layout columns (default): one column per group (figure wider than tall)
+#      --layout rows: one row per group
 #      Without --pick, each group uses the image whose modified pixels lie least on
 #      the dark background (so the Grids sit on tissue); the choice is printed.
 #
 # Output (in --outdir, default difference_maps):
-#   modes 1, 2: <watermarked image name>\figure_grey.png, figure_heat.png, diff_grey.png, diff_heat.png
+#   modes 1, 2: <watermarked image name>\figure_grey.png, figure_heat.png, diff_grey.png, diff_heat.png,
+#               diff_grey_bold.png, diff_heat_bold.png (thicker dots, for shrinking in PowerPoint)
 #   mode 3:     groups_figure_grey.png, groups_figure_heat.png
 #
 # Grey = size of the change as brightness (black = unchanged, white = strongest change).
@@ -127,6 +130,39 @@ def compose_rows(rows, panelWidth = 700, rowLabels = None):
     return canvas
 
 
+def compose_columns(columns, headers, panelHeight = 320):
+    # columns: list of (panels, captions); one column per group, rows = original / watermarked / difference.
+    # All panels get the same height, so square images (e.g. 1024p) are narrower, not taller.
+    gap, captionHeight, headerHeight, leftWidth = 16, 40, 50, 240
+    font, bigFont = get_font(24), get_font(30)
+    cols = []
+    for panels, caps in columns:
+        h0, w0 = panels[0].shape[:2]
+        width = int(round(w0 * panelHeight / h0))
+        ims = [resize_width(p, width, keepPeaks = (i == len(panels) - 1)).resize((width, panelHeight), Image.NEAREST if i == len(panels) - 1 else Image.LANCZOS) for i, p in enumerate(panels)]
+        cols.append((ims, caps, width))
+    nRows = len(cols[0][0])
+    totalWidth = leftWidth + sum(c[2] for c in cols) + (len(cols) + 1) * gap
+    height = headerHeight + nRows * (panelHeight + captionHeight + gap) + gap
+    canvas = Image.new("RGB", (totalWidth, height), "white")
+    draw = ImageDraw.Draw(canvas)
+    rowNames = ["Original", "Watermarked", "Difference"]
+    x = leftWidth + gap
+    for j, ((ims, caps, width), header) in enumerate(zip(cols, headers)):
+        tw = draw.textlength(header, font = bigFont)
+        draw.text((x + (width - tw) / 2, 10), header, fill = "black", font = bigFont)
+        y = headerHeight
+        for r, (im, cap) in enumerate(zip(ims, caps)):
+            canvas.paste(im, (x, y))
+            tw = draw.textlength(cap, font = font)
+            draw.text((x + (width - tw) / 2, y + panelHeight + 6), cap, fill = "black", font = font)
+            if j == 0:
+                draw.text((gap, y + panelHeight / 2 - 15), rowNames[r], fill = "black", font = bigFont)
+            y += panelHeight + captionHeight + gap
+        x += width + gap
+    return canvas
+
+
 def panels_for(original, watermarked, gain, heat):
     value = psnr(original, watermarked)
     diff, modified, maxDiff, used = difference_image(original, watermarked, gain, heat)
@@ -161,6 +197,15 @@ def dataset_pairs(datasetRoot, watermarkedRoot):
     return pairs
 
 
+def dilate(img, radius):
+    # thicken the dots (max filter), so they stay visible when the map is shrunk in a figure
+    out = img.copy()
+    for dy in range(-radius, radius + 1):
+        for dx in range(-radius, radius + 1):
+            out = np.maximum(out, np.roll(np.roll(img, dy, axis = 0), dx, axis = 1))
+    return out
+
+
 def make_single(originalPath, watermarkedPath, gain, outRoot):
     original = load_rgb(originalPath)
     watermarked = load_rgb(watermarkedPath)
@@ -174,6 +219,8 @@ def make_single(originalPath, watermarkedPath, gain, outRoot):
         panels, labels, diff, value, modified, maxDiff = panels_for(original, watermarked, gain, heat)
         compose_rows([(panels, labels)]).save(os.path.join(outDir, "figure_" + tag + ".png"))
         Image.fromarray(diff).save(os.path.join(outDir, "diff_" + tag + ".png"))
+        r = max(1, original.shape[1] // 700)
+        Image.fromarray(dilate(diff, r)).save(os.path.join(outDir, "diff_" + tag + "_bold.png"))
     print("%-32s PSNR = %.2f dB, modified pixels = %.2f %%, max difference = %d -> %s" % (name, value, modified, maxDiff, outDir))
 
 
@@ -186,7 +233,7 @@ def parse_pick(text):
     return pick
 
 
-def make_groups(datasetRoot, watermarkedRoot, gain, outRoot, pickText):
+def make_groups(datasetRoot, watermarkedRoot, gain, outRoot, pickText, layout):
     pick = parse_pick(pickText)
     pairs = dataset_pairs(datasetRoot, watermarkedRoot)
     chosen = []
@@ -203,13 +250,17 @@ def make_groups(datasetRoot, watermarkedRoot, gain, outRoot, pickText):
 
     os.makedirs(outRoot, exist_ok = True)
     for heat, tag in [(False, "grey"), (True, "heat")]:
-        rows, rowLabels = [], []
+        rows, rowLabels, columns = [], [], []
         for group, (oPath, wPath) in chosen:
-            panels, labels, _, _, _, _ = panels_for(load_rgb(oPath), load_rgb(wPath), gain, heat)
+            panels, labels, _, value, modified, _ = panels_for(load_rgb(oPath), load_rgb(wPath), gain, heat)
             rows.append((panels, labels))
+            columns.append((panels, ["", "PSNR = %.2f dB" % value, "%.2f%% modified" % modified]))
             rowLabels.append("Randomized" if group == "R" else group)
         outPath = os.path.join(outRoot, "groups_figure_" + tag + ".png")
-        compose_rows(rows, rowLabels = rowLabels).save(outPath)
+        if layout == "rows":
+            compose_rows(rows, rowLabels = rowLabels).save(outPath)
+        else:
+            compose_columns(columns, rowLabels).save(outPath)
         print("Saved " + outPath)
 
 
@@ -231,6 +282,7 @@ def main():
     p3.add_argument("dataset")
     p3.add_argument("watermarked_root")
     p3.add_argument("--pick", default = "", help = "image number per group, e.g. 720p=4,1024p=3,R=1")
+    p3.add_argument("--layout", choices = ["columns", "rows"], default = "columns", help = "columns (default): one column per group, wider than tall; rows: one row per group")
 
     args = parser.parse_args()
     if args.mode == "image":
@@ -240,7 +292,7 @@ def main():
             for oPath, wPath in items:
                 make_single(oPath, wPath, args.gain, args.outdir)
     else:
-        make_groups(args.dataset, args.watermarked_root, args.gain, args.outdir, args.pick)
+        make_groups(args.dataset, args.watermarked_root, args.gain, args.outdir, args.pick, args.layout)
 
 
 if __name__ == "__main__":
