@@ -1,4 +1,4 @@
-import random,numpy as np
+import os,random,cv2,numpy as np
 from metrics import *
 from initializer import *
 from codeMapping import *
@@ -82,7 +82,8 @@ def optimizeCValueFull(blockParams, embedObject, code, originalBlock, extraction
         printResults(2, optimalCValue, 0, 0, [])
         countPositions = countPositions + 1
 
-    optimalC, maxPSNR, maxSSIM, optimalGridPosition = findOptimalPropertiesForBlock(optimalPSNR, optimalSSIM, extractionResults, optimalGridPositions, optimalCValuesForGrid)
+    optimalC, maxPSNR, maxSSIM, optimalGridPosition = selectRobustPosition(blockParams, embedObject, code, originalBlock, gridSize, RBWidth, Rxy, Bxy,
+                                                                           optimalPSNR, optimalSSIM, extractionResults, optimalGridPositions, optimalCValuesForGrid)
     printResults(1, optimalC, maxPSNR, maxSSIM, optimalGridPosition)
     watermarkedBlock = embedObject.getWatermarkedImage(originalBlock, blockParams.sip, blockParams.sipSize, optimalC, 2, 2,
         												gridSize, RBWidth, Rxy, Bxy, optimalGridPosition)
@@ -179,6 +180,57 @@ def findOptimalPropertiesForBlock(optimalPSNR, optimalSSIM, extractionResults, o
 			optimalGridPosition = optimalGridPositions[bestIndex]
 			break
 	return optimalC,maxPSNR,maxSSIM,optimalGridPosition
+
+# Robustness-aware selection of the floating point
+# Among the successful positions whose PSNR is within PSNR_WINDOW dB of the best one,
+# keep the position that survives the most test attacks (ties: higher PSNR).
+# C is not changed: each position keeps the C found by optimizeCValueFast.
+# Set the environment variable MVDW_SELECTION=psnr to use the previous rule (highest PSNR only).
+PSNR_WINDOW = 0.5
+TEST_SEED = 12345
+
+def getTestAttacks(blockArray, rng):
+	attacked = []
+	saltPepper = blockArray.copy()									# Salt & Pepper 0.001
+	r1 = rng.uniform(size = blockArray.shape[:2])
+	r2 = rng.uniform(size = blockArray.shape[:2])
+	saltPepper[r1 < 0.001] = 255
+	saltPepper[(r1 >= 0.001) & (r2 < 0.001)] = 0
+	attacked.append(saltPepper)
+	attacked.append(cv2.medianBlur(blockArray, 3))					# Median Filter 3x3
+	attacked.append(cv2.GaussianBlur(blockArray, (3, 3), 0))		# Gaussian Blur 3x3
+	image = blockArray.astype(np.float64) / 255.0					# Gaussian Noise, variance 0.01
+	noisy = np.clip(image + rng.normal(0.0, np.sqrt(0.01), image.shape), 0.0, 1.0)
+	attacked.append(np.round(noisy * 255.0).astype(np.uint8))
+	return attacked
+
+def countSurvivedAttacks(watermarkedBlock, blockParams, code, gridSize, RBWidth, Rxy, Bxy, gridPosition, rng):
+	survived = 0
+	for attackedArray in getTestAttacks(np.array(watermarkedBlock), rng):
+		isExtracted = getExtractionResult(Image.fromarray(attackedArray), "", blockParams.key, blockParams.sip, code,
+											gridSize, RBWidth, Rxy, Bxy, gridPosition)
+		survived = survived + isExtracted
+	return survived
+
+def selectRobustPosition(blockParams, embedObject, code, originalBlock, gridSize, RBWidth, Rxy, Bxy,
+							optimalPSNR, optimalSSIM, extractionResults, optimalGridPositions, optimalCValuesForGrid):
+	successful = [i for i in range(len(optimalPSNR)) if isSuccessfullExtraction(extractionResults[i])]
+	if(os.environ.get("MVDW_SELECTION", "robust").lower() == "psnr" or len(successful) == 0):	# previous rule (highest PSNR), or no successful position
+		return findOptimalPropertiesForBlock(optimalPSNR, optimalSSIM, extractionResults, optimalGridPositions, optimalCValuesForGrid)
+
+	bestPSNR = max(optimalPSNR[i] for i in successful)
+	window = [i for i in successful if optimalPSNR[i] >= bestPSNR - PSNR_WINDOW]
+	rng = np.random.default_rng(TEST_SEED)
+	bestIndex, bestScore = None, None
+	for i in window:
+		watermarkedBlock = embedObject.getWatermarkedImage(originalBlock, blockParams.sip, blockParams.sipSize, optimalCValuesForGrid[i], 2, 2,
+															gridSize, RBWidth, Rxy, Bxy, optimalGridPositions[i])
+		survived = countSurvivedAttacks(watermarkedBlock, blockParams, code, gridSize, RBWidth, Rxy, Bxy, optimalGridPositions[i], rng)
+		print("Position " + str(optimalGridPositions[i]) + " survived " + str(survived) + " of 4 test attacks")
+		score = (survived, optimalPSNR[i])
+		if(bestScore is None or score > bestScore):
+			bestIndex, bestScore = i, score
+	return optimalCValuesForGrid[bestIndex], optimalPSNR[bestIndex], optimalSSIM[bestIndex], optimalGridPositions[bestIndex]
 
 # Author: Nikolaos Vouronikos
 def printResults(mode, c, psnr, ssim, bm):
