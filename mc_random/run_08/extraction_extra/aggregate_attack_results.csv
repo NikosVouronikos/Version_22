@@ -1,0 +1,11 @@
+group,category,attack_type,attack_level,count,avg_extraction_rate_percent,avg_ber,avg_crr_percent,avg_fcber,avg_mber
+1024p,Filters,mean_filter,3,5,100.0,0.0,46.67,0.2362,0.1272
+1024p,Filters,salt_pepper,0.002,5,100.0,0.0,56.67,0.1273,0.0909
+1080p,Filters,mean_filter,3,5,100.0,0.0,80.0,0.0538,0.0235
+1080p,Filters,salt_pepper,0.002,5,80.0,0.0059,40.0,0.1696,0.1178
+1440p,Filters,mean_filter,3,5,100.0,0.0015,20.0,0.1327,0.1052
+1440p,Filters,salt_pepper,0.002,5,80.0,0.0044,33.33,0.2847,0.1716
+720p,Filters,mean_filter,3,5,100.0,0.0,30.0,0.1693,0.1215
+720p,Filters,salt_pepper,0.002,5,100.0,0.0,63.33,0.0976,0.0556
+R,Filters,mean_filter,3,5,100.0,0.0,50.0,0.1453,0.0911
+R,Filters,salt_pepper,0.002,5,80.0,0.0296,56.66,0.1843,0.098

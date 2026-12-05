@@ -448,6 +448,15 @@ def attack_one_image_denoise(group,image_path,image_name,attacked_root):
     copy_metadata_files(image_path,filters_dir)
     denoise_attacks(image_path,image_name,filters_dir)
 
+# Only Mean 3x3 and Salt & Pepper 0.002 (used with --only-extra)
+def attack_one_image_extra(group,image_path,image_name,attacked_root):
+    image_stem = os.path.splitext(image_name)[0]
+    filters_dir = os.path.join(attacked_root,group,image_stem,"Filters")
+    ensure_dir(filters_dir)
+    copy_metadata_files(image_path,filters_dir)
+    mean_filter_attack(image_path,image_name,filters_dir,3)
+    salt_pepper_attack(image_path,image_name,filters_dir,0.002)
+
 # ============================================================
 # Main Pipeline
 # ============================================================
@@ -542,6 +551,7 @@ def attack_one_image(group,image_path,image_name,attacked_root):
 # Usage:
 #   py attacker.py                                   all attacks, watermarked -> attacked
 #   py attacker.py --watermarked watermarked_4327 --attacked attacked_denoise --only-denoise
+#   py attacker.py --watermarked watermarked_4327 --attacked attacked_extra --only-extra
 def main():
 
     project_root = os.getcwd()
@@ -551,6 +561,7 @@ def main():
     watermarked_root = os.path.join(project_root,option("--watermarked","watermarked"))
     attacked_root = os.path.join(project_root,option("--attacked","attacked"))
     onlyDenoise = "--only-denoise" in args
+    onlyExtra = "--only-extra" in args
     ensure_dir(attacked_root)
     images = get_watermarked_images(watermarked_root)
 
@@ -560,6 +571,8 @@ def main():
         try:
             if(onlyDenoise):
                 attack_one_image_denoise(group,image_path,image_name,attacked_root)
+            elif(onlyExtra):
+                attack_one_image_extra(group,image_path,image_name,attacked_root)
             else:
                 attack_one_image(group,image_path,image_name,attacked_root)
         except Exception as e:
