@@ -224,13 +224,13 @@ def extractSiP(watermarkedBlock, originalKey, innerSip, gridSize, RBWidth, Rxy, 
 # the result of the normal extraction is kept.
 def runResync(imagePath, code, innerSiP, gridSize, RBWidth, Rxy, Bxy, allGridPositions, extractionResult):
     imageArray = np.array(openImage(imagePath))
-    print("Resync: normal extraction failed, searching flip and shifts up to " + str(getMaxShift()) + " pixels")
-    for flip, dx, dy, recovered, candidate in resyncCandidates(imageArray, innerSiP, int(code), gridSize, RBWidth, Rxy, allGridPositions):
+    print("Resync: normal extraction failed, searching flip and shifts up to " + str(getMaxShift()) + " pixels and rotations")
+    for flip, dx, dy, angle, recovered, candidate in resyncCandidates(imageArray, innerSiP, int(code), gridSize, RBWidth, Rxy, allGridPositions):
         candidateResult = extract(getBlockImagesFromArray(candidate), innerSiP, gridSize, RBWidth, Rxy, Bxy, allGridPositions)
         if(candidateResult.extractionRate > 0):
-            print("Resync: recovered with flip = " + str(flip) + ", shift = (" + str(dx) + ", " + str(dy) + "), copies found by the search = " + str(recovered))
+            print("Resync: recovered with flip = " + str(flip) + ", shift = (" + str(dx) + ", " + str(dy) + "), angle = " + str(angle) + ", copies found by the search = " + str(recovered))
             return candidateResult
-        print("Resync: candidate flip = " + str(flip) + ", shift = (" + str(dx) + ", " + str(dy) + ") not confirmed")
+        print("Resync: candidate flip = " + str(flip) + ", shift = (" + str(dx) + ", " + str(dy) + "), angle = " + str(angle) + " not confirmed")
     print("Resync: no candidate recovered a copy")
     return extractionResult
 

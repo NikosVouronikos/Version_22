@@ -448,6 +448,18 @@ def attack_one_image_denoise(group,image_path,image_name,attacked_root):
     copy_metadata_files(image_path,filters_dir)
     denoise_attacks(image_path,image_name,filters_dir)
 
+# Rotation angles in degrees (positive = counter-clockwise, as in OpenCV)
+ROTATION_ANGLES = [-5, 1, 5]
+
+# Only the rotations (used with --only-rotation)
+def attack_one_image_rotation(group,image_path,image_name,attacked_root):
+    image_stem = os.path.splitext(image_name)[0]
+    geometric_dir = os.path.join(attacked_root,group,image_stem,"Geometric")
+    ensure_dir(geometric_dir)
+    copy_metadata_files(image_path,geometric_dir)
+    for angle in ROTATION_ANGLES:
+        rotation_attack(image_path,image_name,geometric_dir,angle)
+
 # Only Mean 3x3 and Salt & Pepper 0.002 (used with --only-extra)
 def attack_one_image_extra(group,image_path,image_name,attacked_root):
     image_stem = os.path.splitext(image_name)[0]
@@ -540,7 +552,7 @@ def attack_one_image(group,image_path,image_name,attacked_root):
     geometric_dir = os.path.join(base_output_dir,"Geometric")
     ensure_dir(geometric_dir)
     copy_metadata_files(image_path,geometric_dir)
-    for angle in [5, 10, -10]:
+    for angle in ROTATION_ANGLES:
         rotation_attack(image_path,image_name,geometric_dir,angle)
 
     for shift in [2, 4]:
@@ -552,6 +564,7 @@ def attack_one_image(group,image_path,image_name,attacked_root):
 #   py attacker.py                                   all attacks, watermarked -> attacked
 #   py attacker.py --watermarked watermarked_4327 --attacked attacked_denoise --only-denoise
 #   py attacker.py --watermarked watermarked_4327 --attacked attacked_extra --only-extra
+#   py attacker.py --watermarked watermarked_4327_new_opti --attacked attacked_rotation --only-rotation
 def main():
 
     project_root = os.getcwd()
@@ -562,6 +575,7 @@ def main():
     attacked_root = os.path.join(project_root,option("--attacked","attacked"))
     onlyDenoise = "--only-denoise" in args
     onlyExtra = "--only-extra" in args
+    onlyRotation = "--only-rotation" in args
     ensure_dir(attacked_root)
     images = get_watermarked_images(watermarked_root)
 
@@ -573,6 +587,8 @@ def main():
                 attack_one_image_denoise(group,image_path,image_name,attacked_root)
             elif(onlyExtra):
                 attack_one_image_extra(group,image_path,image_name,attacked_root)
+            elif(onlyRotation):
+                attack_one_image_rotation(group,image_path,image_name,attacked_root)
             else:
                 attack_one_image(group,image_path,image_name,attacked_root)
         except Exception as e:
